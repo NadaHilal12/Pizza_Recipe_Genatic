@@ -1,0 +1,350 @@
+import random
+import time
+import streamlit as st
+import matplotlib.pyplot as plt
+
+st.set_page_config(
+    page_title="Pizza Recipe App",
+    page_icon="🍕",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+st.title("🍕 Pizza Recipe App")
+
+st.subheader(
+    "Optimize the perfect pizza recipe using Genetic Algorithms 🚀"
+)
+
+st.sidebar.title("⚙️ Settings")
+
+population_size = st.sidebar.slider(
+    "Population Size",
+    min_value=10,
+    max_value=100,
+    value=20,
+    step=5
+)
+
+generations = st.sidebar.slider(
+    "Generations",
+    min_value=10,
+    max_value=100,
+    value=30,
+    step=5
+)
+
+mutation_probability = st.sidebar.slider(
+    "Mutation Probability",
+    min_value=0.0,
+    max_value=1.0,
+    value=0.2,
+    step=0.05
+)
+
+elitism = st.sidebar.checkbox(
+    "Enable Elitism",
+    value=True
+)
+
+st.sidebar.info(
+    "This app uses a Genetic Algorithm to evolve pizza recipes generation after generation."
+)
+
+def create_individual():
+
+    while True:
+
+        cheese = random.randint(0, 10)
+        sauce = random.randint(0, 10)
+        pepperoni = random.randint(0, 10)
+
+        if cheese + sauce + pepperoni <= 20:
+            return [cheese, sauce, pepperoni]
+
+
+def fitness(individual):
+
+    cheese = individual[0]
+    sauce = individual[1]
+    pepperoni = individual[2]
+
+    score = (
+        (cheese * 2)
+        + (pepperoni * 3)
+        - (sauce ** 2)
+    )
+
+    return score
+
+
+def select_parent(population):
+
+    tournament = random.sample(population, 3)
+
+    return max(tournament, key=fitness)
+
+
+def crossover(parent1, parent2):
+
+    point = random.randint(1, 2)
+
+    child = parent1[:point] + parent2[point:]
+
+    if sum(child) > 20:
+        return create_individual()
+
+    return child
+
+
+def mutate(individual):
+
+    new_individual = individual[:]
+
+    for i in range(len(new_individual)):
+
+        if random.random() < mutation_probability:
+
+            new_individual[i] += random.randint(-2, 2)
+
+            new_individual[i] = max(
+                0,
+                min(10, new_individual[i])
+            )
+
+    if sum(new_individual) > 20:
+        return create_individual()
+
+    return new_individual
+
+
+col1, col2 = st.columns([2, 1])
+
+with col1:
+
+    st.markdown("## 🧬 How It Works")
+
+    st.write(
+        "Genetic Algorithms simulate natural evolution."
+    )
+
+    st.markdown(
+        """
+        ### The algorithm:
+
+        - Creates random pizza recipes
+        - Evaluates recipe quality using a fitness function
+        - Selects the best recipes
+        - Applies crossover and mutation
+        - Evolves better recipes over generations
+        """
+    )
+
+with col2:
+
+    st.metric("🧀 Max Cheese", "10")
+
+    st.metric("🍅 Max Sauce", "10")
+
+    st.metric("🍖 Max Pepperoni", "10")
+
+run_button = st.button("🚀 Run Genetic Algorithm")
+
+if run_button:
+
+    progress_bar = st.progress(0)
+
+    status_text = st.empty()
+
+    population = [
+        create_individual()
+        for _ in range(population_size)
+    ]
+
+    best_scores = []
+
+    avg_scores = []
+
+    generation_container = st.container()
+
+    for generation in range(generations):
+
+        new_population = []
+
+        if elitism:
+
+            elite = max(
+                population,
+                key=fitness
+            )
+
+            new_population.append(elite)
+
+        while len(new_population) < population_size:
+
+            parent1 = select_parent(population)
+
+            parent2 = select_parent(population)
+
+            while parent1 == parent2:
+                parent2 = select_parent(population)
+
+            child = crossover(parent1, parent2)
+
+            child = mutate(child)
+
+            new_population.append(child)
+
+        population = new_population
+
+        best_individual = max(
+            population,
+            key=fitness
+        )
+
+        best_score = fitness(best_individual)
+
+        average_score = (
+            sum(fitness(ind) for ind in population)
+            / population_size
+        )
+
+        best_scores.append(best_score)
+
+        avg_scores.append(average_score)
+
+        progress = int(
+            ((generation + 1) / generations) * 100
+        )
+
+        progress_bar.progress(progress)
+
+        status_text.markdown(
+            f"### 🔄 Processing Generation {generation + 1}/{generations}"
+        )
+
+        time.sleep(0.05)
+
+        with generation_container.expander(
+            f"Generation {generation + 1}"
+        ):
+
+            st.write(
+                f"Best Individual: {best_individual}"
+            )
+
+            st.write(
+                f"Fitness Score: {best_score}"
+            )
+
+            st.write(
+                f"Average Fitness: {average_score:.2f}"
+            )
+
+    best_individual = max(
+        population,
+        key=fitness
+    )
+
+    st.success(
+        "✅ Optimization Completed Successfully"
+    )
+
+    st.balloons()
+
+    st.markdown(
+        "## 🏆 Final Best Pizza Recipe"
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+
+        st.metric(
+            "🧀 Cheese",
+            best_individual[0]
+        )
+
+    with col2:
+
+        st.metric(
+            "🍅 Sauce",
+            best_individual[1]
+        )
+
+    with col3:
+
+        st.metric(
+            "🍖 Pepperoni",
+            best_individual[2]
+        )
+
+    st.metric(
+        "🔥 Fitness Score",
+        fitness(best_individual)
+    )
+
+    st.markdown(
+        "## 📈 Fitness Progress"
+    )
+
+    fig, ax = plt.subplots(
+        figsize=(10, 5)
+    )
+
+    ax.plot(
+        range(1, generations + 1),
+        best_scores,
+        linewidth=3,
+        label="Best Fitness"
+    )
+
+    ax.plot(
+        range(1, generations + 1),
+        avg_scores,
+        linewidth=2,
+        label="Average Fitness"
+    )
+
+    ax.set_xlabel("Generation")
+
+    ax.set_ylabel("Fitness Score")
+
+    ax.set_title(
+        "Fitness Improvement Over Generations"
+    )
+
+    ax.legend()
+
+    ax.grid(True)
+
+    st.pyplot(fig)
+
+    st.markdown(
+        "## 🍕 Recipe Breakdown"
+    )
+
+    ingredients = {
+        "Cheese": best_individual[0],
+        "Sauce": best_individual[1],
+        "Pepperoni": best_individual[2]
+    }
+
+    st.bar_chart(ingredients)
+
+st.markdown("---")
+
+st.markdown(
+    """
+    <div style='text-align:center'>
+
+    Built with ❤️ using Streamlit & Genetic Algorithms
+
+    <br><br>
+
+    🍕 Pizza Recipe App
+
+    </div>
+    """,
+    unsafe_allow_html=True
+)
